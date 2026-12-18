@@ -1755,7 +1755,8 @@ if(/test/.test(location.hash)){window.GS=GS;window.dropHi=()=>dropHi();window.se
   window.stepShot=async(p,sc)=>{PROG=p;SCX=sc;try{await render(false)}finally{PROG=1;SCX=0}return $('out').toDataURL('image/png')}}
 // ---------- Light: one screen. The camera on top, six looks of it underneath, live; a take freezes them and the list below goes on without end. ----------
 // The same grid, the same dice and the same renderer as in the full app; only the source moves: the camera picture is fed to the chip afresh for every round.
-// Nothing of the full app's stored settings is used or changed: every throw starts from Standard with brightness and Lichter at nought, nothing goes onto the roll or into the library. The corner is always written.
+// Nothing of the full app's stored settings is used or changed: every throw starts from Standard with brightness and Lichter at nought, and nothing goes onto the roll. The corner is always written,
+// and a picture opened large goes into the library with its take, as in the full app.
 if(LIGHT){
   document.title='qizz.io/cam';document.body.classList.add('light');P={...DEF,exp:0.5,ev:0,tone:0};   // natural: brightness, contrast and Lichter at nought, so colours and light are the camera's own and only the motion is addedObject.assign(G,{play:0,px:1,col:0,sk:0});CAM.shot='video';
   const list=$('gridList'),lcam=$('lcam'),shot=$('lshot'),COLS_=3,GAP=2,lsrc=document.createElement('canvas');
@@ -1777,7 +1778,7 @@ if(LIGHT){
     const g=GLS,side=Math.max(LY.fw,LY.fh);g.feed(lsrc);for(const q of lcells){const d=gridDraw(g,q.S,side,64);q.x.drawImage(g.canvas,0,0,d.w,d.h,0,0,q.c.width,q.c.height)}}
   // the take: the picture stands, the six looks stay where they were, and more follow below as in the full app's grid
   async function lshoot(){const c=document.createElement('canvas');if(lstate!==0||mode!=='live'||!lgrab(c,4096))return;lstate=1;const my=++ltok,S6=lcells.map(q=>q.S);
-    shot.width=c.width;shot.height=c.height;shot.getContext('2d').drawImage(c,0,0);shot.hidden=false;lcam.classList.add('frozen');usePhoto(c,null,0.5);
+    shot.width=c.width;shot.height=c.height;shot.getContext('2d').drawImage(c,0,0);shot.hidden=false;lcam.classList.add('frozen');usePhoto(c,null,0.5);c.toBlob(b=>{if(b&&my===ltok)srcFile=new File([b],'foto-'+Date.now()+'.jpg',{type:'image/jpeg'})},'image/jpeg',0.95);   // the take as a file, for the library (below)
     const fw=LY.fw,fh=LY.fh,work=document.createElement('canvas');work.width=fw;work.height=fh;gridTok++;
     GR={key:'light',c:COLS_,rows:LY.rows,fw,fh,work,cells:[],busy:true,top:0,side:Math.round(Math.max(fw,fh)*1.2),run:null};GR.layers=Math.max(240,Math.min(720,Math.round(720*GR.side/900)));const R=GR;
     for(let i=0;i<S6.length;i++){const q=gridBox(),ok=await gridPut(q,S6[i]);if(my!==ltok||R!==GR)return;if(!ok){q.box.remove();R.cells.splice(R.cells.indexOf(q),1);continue}if(lcells[i]){lcells[i].box.replaceWith(q.box);lcells[i]=null}}
@@ -1789,7 +1790,9 @@ if(LIGHT){
       const c=document.createElement('canvas');c.width=d.w;c.height=d.h;c.getContext('2d',{willReadFrequently:true}).drawImage(g.canvas,0,0);
       // the corner and the settings in the file, as the full app writes them, so the full app can take the recipe from a Light picture. For that the throw stands in P until the file is made.
       const id=(crypto.getRandomValues(new Uint32Array(1))[0]>>>9)||1,keepP=P;let b=null;P={...keepP,...q.S};
-      try{try{await GS.write(c,gsRec(id))}catch(err){log('Signatur: '+(err&&err.message||err))}b=await new Promise(r=>c.toBlob(r,'image/jpeg',0.93));if(b)try{b=await embed(b,id)}catch(_){}}finally{P=keepP}if(!b)return;
+      try{try{await GS.write(c,gsRec(id))}catch(err){log('Signatur: '+(err&&err.message||err))}b=await new Promise(r=>c.toBlob(r,'image/jpeg',0.93));if(b)try{b=await embed(b,id)}catch(_){}
+        // the take and these settings go into the library on this device, which the full app shares: opened there, the picture leads back to the take itself, not to a picture already worked on
+        if(b&&srcFile)try{await remember(id)}catch(err){log('Bibliothek: '+(err&&err.message||err))}}finally{P=keepP}if(!b)return;
       lblob=b;if(lurl)URL.revokeObjectURL(lurl);lurl=URL.createObjectURL(b);$('limg').src=lurl;$('lsave').textContent='Sichern';$('lview').hidden=false}finally{lbusy=false}};
   let lshare=false;try{lshare=!!(navigator.canShare&&navigator.canShare({files:[new File([new Blob(['x'])],'a.jpg',{type:'image/jpeg'})]}))}catch(_){}
   $('lsave').onclick=()=>{if(!lblob)return;const stem='qizziocam-'+Date.now();if(dl||lshare){give(lblob,stem,$('lsave'));return}const a=document.createElement('a');a.href=lurl;a.download=stem+'.jpg';a.click()};   // where the phone's share sheet is missing, the picture is downloaded

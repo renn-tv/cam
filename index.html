@@ -723,8 +723,8 @@ async function readRecipe(f){try{const j=new Uint8Array(await f.arrayBuffer());i
   if(!meta||typeof meta.s!=='object')return null;
   return{s:meta.s,id:typeof meta.id==='number'?meta.id:0,exp:typeof meta.exp==='number'&&meta.exp>0&&meta.exp<=4?meta.exp:0.5}}catch(err){log('Rezept lesen: '+(err&&err.message||err));return null}}
 // ---------- the recipe as a corner of secret glyphs, bottom left: down the edge, then along the bottom ----------
-// 39 places: 20 down the left edge into the corner, 19 along the bottom. The nine places around the corner carry the word mark in plain
-// upright letters; the other 30 carry secret glyphs = 1 version + 15 recipe + 5 picture number + 9 repair.
+// In the corner itself stands the word mark as a block of three rows of plain upright letters: QIZ, ZIO, CAM. One place is left empty above it and one to its right;
+// then come the secret glyphs, half of them up the left edge and half along the bottom: version, recipe, run, picture number and repair.
 const GS=(()=>{
 const SEG=[[0,0,1,0],[1,0,2,0],[0,1,1,1],[1,1,2,1],[0,2,1,2],[1,2,2,2],[0,0,0,1],[0,1,0,2],[1,0,1,1],[1,1,1,2],[2,0,2,1],[2,1,2,2],[0,0,1,1],[1,1,2,2],[2,0,1,1],[1,1,0,2]],GL=[19462,49162,16532,8963,17988,9481,4681,17938,38936,14408,34054,12325,4897,49456,37250,41250,932,36384,41664,3596,37897,16579,24632,6188,33097,36931,23616,36916,17217,50368,8263,33932,21184,34892,2864,12896,49221,42024,1547,15361,5656,2444,793,25603,12610,10529,44036,8581,41060,838,4882,4231,7178,26692,8396,25636,4784,12481,8788,37064,21026,8500,21009,36104];
 const EXP=new Uint8Array(126),LOG=new Uint8Array(64);
@@ -751,10 +751,10 @@ const R=Math.round,FL=[['turns',9,v=>R(v/0.01),q=>q*0.01],['dir',1,v=>v>0?1:0,q=
 // the run: steps, pace, kind, how long the first picture stands, overlap, the stretch of the build-up, and whether the run was what was being worked on
 const FR=[['gn',5,v=>R(v),q=>q],['gf',4,v=>R(v),q=>q],['gm',2,v=>R(v),q=>q],['gs',5,v=>R(v/0.1),q=>q*0.1],['go',5,v=>R((v-10)/5),q=>10+q*5],['ga',7,v=>R(v),q=>q],['gb',7,v=>R(v),q=>q],['gp',1,v=>v?1:0,q=>q]];
 // Two shapes of corner. F3 is written: 38 secret glyphs, the run among them, a little smaller so each arm still ends before the middle of the short side.
-// F2 is the earlier one, 30 glyphs without the run; it is no longer written but still read, so pictures made before keep finding their originals.
+// F2 is the earlier one, 30 glyphs without the run; it is neither written nor read any more (corners from before the block of letters lie elsewhere).
 const scr=(N,B)=>{const a=[];for(let i=0;i<N;i++)a.push(i?(B?(13*i*i+17*i+23)%64:(11*i*i+29*i+7)%64):0);return a};   // scrambles what is written, so a flat or repeating background never reads as a recipe
-const fmt=(VER,N,NP,SK,FL,B)=>({VER,N,NP,K:N-NP,SK,FL,B:!!B,P:N+9,L0:N/2,CORN:N/2+4,GEN:gen(NP),SCR:scr(N,B)});   // L0: glyphs on the upright arm, then the nine letters with the corner in their middle
-const F2=fmt(2,30,9,16,FL),F3=fmt(3,38,11,13.3,[...FL,...FR]),F4=fmt(4,38,11,13.3,[...FL,...FR]),FMTS=[F4,F2],
+const fmt=(VER,N,NP,SK,FL,B)=>({VER,N,NP,K:N-NP,SK,FL,B:!!B,P:N+9,L0:N/2,GEN:gen(NP),SCR:scr(N,B)});   // L0: glyphs on the upright arm; the places are counted down that arm, then through the nine letters row by row, then along the bottom
+const F2=fmt(2,30,9,16,FL),F3=fmt(3,38,11,13.3,[...FL,...FR]),F4=fmt(4,38,11,13.3,[...FL,...FR]),FMTS=[F4],
   // The long shape exists under many numbers, all read in one go. The number says two things the other glyphs have no room for: where single exposures sit (mid) and how much of the app's look
   // is applied (tone). 3 to 6 are the first four pictures of this (start or middle, look fully on or off); from 8 on it is 8 + 21 for the middle + the look in steps of 5 %.
   verInfo=v=>v===3?{mid:0,tone:1}:v===4?{mid:1,tone:1}:v===5?{mid:1,tone:0}:v===6?{mid:0,tone:0}:v>=8&&v<50?{mid:v>=29?1:0,tone:((v-8)%21)/20}:null,
@@ -773,10 +773,11 @@ function pack(r,F){F=F||wf(r);const{FL,VER,SCR}=F,bits=[];for(const[k,w,e]of FL)
 function unpack(code,F=F3){const{FL,VER,SCR,K}=F,sym=code.slice(0,K).map((s,i)=>s^SCR[i]),bits=[];if(sym[0]!==VER)return null;for(const s of sym.slice(1))for(let i=5;i>=0;i--)bits.push(s>>i&1);
   const r={};let p=0;for(const[k,w,,d]of FL){let q=0;for(let i=0;i<w;i++)q=q*2+bits[p++];r[k]=k==='id'?q:+d(q).toFixed(3)}return r}
 const PITCH=1.55,TS=24,TM=6,TN=TS+2*TM,TT=TN*TN,PAD=33,CN=TS+2*PAD,HPS=0.3*TS;
-// the word mark QIZZIOCAM: its seven letters Q I Z O C A M as strokes on the same grid as the glyphs, and which of them stands at each of the nine places (QIZZ down the edge, I in the corner, OCAM along the bottom)
+// the word mark QIZ ZIO CAM: its seven letters Q I Z O C A M as strokes on the same grid as the glyphs, and which of them stands at each of the nine places of the block, row by row from the top left
 const LET=[[[0,0,2,0],[2,0,2,2],[2,2,0,2],[0,2,0,0],[1,1,2,2]],[[0,0,2,0],[1,0,1,2],[0,2,2,2]],[[0,0,2,0],[2,0,0,2],[0,2,2,2]],[[0,0,2,0],[2,0,2,2],[2,2,0,2],[0,2,0,0]],[[2,0,0,0],[0,0,0,2],[0,2,2,2]],[[0,2,0,0],[0,0,2,0],[2,0,2,2],[0,1,2,1]],[[0,2,0,0],[0,0,1,1],[1,1,2,0],[2,0,2,2]]],MARK=[0,1,2,2,1,3,4,5,6];
-// x0,y0 is the top left of the corner glyph, S the glyph height; place F.CORN is the corner, the nine letters start at place F.L0
-const place=(x0,y0,S,i,F=F3)=>i<=F.CORN?[x0,y0-(F.CORN-i)*S*PITCH]:[x0+(i-F.CORN)*S*PITCH,y0],codeAt=(c,F=F3)=>c<F.L0?c:c+9;
+// x0,y0 is the top left of the letter in the very corner (the C), S the glyph height. Places 0 to L0-1 come down the left edge and stop one place short of the block; the next nine are the block;
+// the rest go along the bottom, starting one place clear of the block. LCOL, LROW: where letter k sits in the block, in places to the right of and above the corner.
+const LCOL=k=>k%3,LROW=k=>2-((k/3)|0),place=(x0,y0,S,i,F=F3)=>{const k=i-F.L0;return k<0?[x0,y0-(3-k)*S*PITCH]:k<9?[x0+LCOL(k)*S*PITCH,y0-LROW(k)*S*PITCH]:[x0+(k-5)*S*PITCH,y0]},codeAt=(c,F=F3)=>c<F.L0?c:c+9;
 const geo=(W,H,F=F3)=>{const u=Math.min(W,H),S=u*F.SK/1080,m=u*0.03;return{S,x0:m,y0:H-m-S}};   // glyph size follows the short side
 function strokes(ctx,mk,x,y,S){const h=S/2;ctx.beginPath();for(let i=0;i<16;i++)if(mk>>i&1){const s=SEG[i];ctx.moveTo(x+s[0]*h,y+s[1]*h);ctx.lineTo(x+s[2]*h,y+s[3]*h)}ctx.stroke()}
 function letter(ctx,k,x,y,S){const h=S/2;ctx.beginPath();for(const s of LET[k]){ctx.moveTo(x+s[0]*h,y+s[1]*h);ctx.lineTo(x+s[2]*h,y+s[3]*h)}ctx.stroke()}
@@ -845,7 +846,7 @@ function read(src,W,H){let c=src,oy=0;
 // ---- finding the corner anywhere, in a screenshot or a cropped picture, by its nine letters ----
 // letters as straight runs on a 10 pixel glyph: [horizontal?, fixed coordinate, from, to]
 const RUN=[[[1,0,0,10],[1,10,0,10],[0,0,0,10],[0,10,0,10]],[[1,0,0,10],[1,10,0,10],[0,5,0,10]],[[1,0,0,10],[1,10,0,10]],[[1,0,0,10],[1,10,0,10],[0,0,0,10],[0,10,0,10]],[[1,0,0,10],[1,10,0,10],[0,0,0,10]],[[0,0,0,10],[1,0,0,10],[0,10,0,10],[1,5,0,10]],[[0,0,0,10],[0,10,0,10]]];   // slanted strokes are left out here; the exact shapes are compared afterwards
-const LOFF=[[0,-62],[0,-47],[0,-31],[0,-16],[0,0],[16,0],[31,0],[47,0],[62,0]];   // where the nine letters sit at that size
+const LOFF=[[0,-31],[16,-31],[31,-31],[0,-16],[16,-16],[31,-16],[0,0],[16,0],[31,0]];   // where the nine letters sit at that size, from the one in the corner
 async function find(src,W,H,dbg){templates();const cand=[],cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});let tk=performance.now();
   for(let S=7.5;S<=Math.min(W,H)*0.07;S*=1.06){const f=10/S,w=Math.round(W*f),h=Math.round(H*f);if(w<84||h<84)break;if(w*h>4.5e6)continue;
     cv.width=w;cv.height=h;cx.imageSmoothingQuality='high';cx.drawImage(src,0,0,w,h);const d=cx.getImageData(0,0,w,h).data,n=w*h;let g=new Float32Array(n);
@@ -861,9 +862,9 @@ async function find(src,W,H,dbg){templates();const cand=[],cv=document.createEle
         r+=L*(hz?rowM(gy+fx,gx+a,gx+b)-(rowM(gy+fx-2,gx+a+2,gx+b-2)+rowM(gy+fx+2,gx+a+2,gx+b-2))/2:colM(gx+fx,gy+a,gy+b)-(colM(gx+fx-2,gy+a+2,gy+b-2)+colM(gx+fx+2,gy+a+2,gy+b-2))/2);len+=L}
       const xa=gx-2,ya=gy-2,xb=gx+13,yb=gy+13,A=225,s1=I1[yb*w1+xb]-I1[ya*w1+xb]-I1[yb*w1+xa]+I1[ya*w1+xa],s2=I2[yb*w1+xb]-I2[ya*w1+xb]-I2[yb*w1+xa]+I2[ya*w1+xa];
       const c=Math.abs(r/len)/(Math.sqrt(Math.max(0,s2/A-s1*s1/(A*A)))+2);return c>2?2:c};
-    // first the five letters nearest the corner, which forgive a size that is slightly off; the outer four only where those look promising
-    for(let y=66;y<h-15;y+=2){for(let x=4;x<w-78;x+=2){let s=one(MARK[4],x,y);if(s<0.3)continue;for(const k of [2,3,5,6])s+=one(MARK[k],x+LOFF[k][0],y+LOFF[k][1]);if(s<2.6)continue;
-        for(const k of [0,1,7,8]){const lx=x+LOFF[k][0],ly=y+LOFF[k][1],v=k<2;s+=Math.max(one(MARK[k],lx,ly),one(MARK[k],lx-!v,ly-v),one(MARK[k],lx+!v,ly+v))}
+    // first the letter in the corner and the four nearest it, which forgive a size that is slightly off; the outer four only where those look promising
+    for(let y=35;y<h-15;y+=2){for(let x=4;x<w-47;x+=2){let s=one(MARK[6],x,y);if(s<0.3)continue;for(const k of [3,4,7,8])s+=one(MARK[k],x+LOFF[k][0],y+LOFF[k][1]);if(s<2.6)continue;
+        for(const k of [0,1,2,5]){const lx=x+LOFF[k][0],ly=y+LOFF[k][1],v=k<3;s+=Math.max(one(MARK[k],lx,ly),one(MARK[k],lx-!v,ly-v),one(MARK[k],lx+!v,ly+v))}
         if(s>4.6)cand.push([s,x/f,y/f,S])}
       if(performance.now()-tk>30){await tick();tk=performance.now()}}
     if(!dbg){let best=null;for(const c of cand)if(c[3]===S&&c[0]>5.5&&(!best||c[0]>best[0]))best=c;if(best){const r=settle(src,best);if(r)return r}}}
@@ -875,7 +876,7 @@ async function find(src,W,H,dbg){templates();const cand=[],cv=document.createEle
 function settle(src,[,x0,y0,S]){
   for(const rg of [6,4]){let sw=0,sa=0,sb=0,sq=0,sX=0,sY=0,sm=0,hit=0;
     for(let k=0;k<9;k++){const[px,py]=place(x0,y0,S,F3.L0+k),r=glyphAt(src,px,py,S,LTP.subarray(MARK[k]*TT,MARK[k]*TT+TT),1,rg);if(r.score<0.3)continue;hit++;
-      const a=k<5?0:(k-4)*PITCH,b=k<5?-(4-k)*PITCH:0,X=px+r.dx*S/TS,Y=py+r.dy*S/TS,wt=r.score;sw+=wt;sa+=wt*a;sb+=wt*b;sq+=wt*(a*a+b*b);sX+=wt*X;sY+=wt*Y;sm+=wt*(a*X+b*Y)}
+      const a=LCOL(k)*PITCH,b=-LROW(k)*PITCH,X=px+r.dx*S/TS,Y=py+r.dy*S/TS,wt=r.score;sw+=wt;sa+=wt*a;sb+=wt*b;sq+=wt*(a*a+b*b);sX+=wt*X;sY+=wt*Y;sm+=wt*(a*X+b*Y)}
     if(hit<6)return null;const den=sq-(sa*sa+sb*sb)/sw;if(den<1e-6)return null;S=(sm-(sa*sX+sb*sY)/sw)/den;x0=(sX-S*sa)/sw;y0=(sY-S*sb)/sw}
   for(const F of FMTS){const r=readAt(src,x0,y0,S,true,F);if(r)return{...r,x0,y0,S}}return null}
 return{write,read,find,pack,unpack,enc,dec,stamper,F2,F3,F4}})();

@@ -1753,11 +1753,11 @@ if(/test/.test(location.hash)){window.GS=GS;window.dropHi=()=>dropHi();window.se
   window.stepShot=async(p,sc)=>{PROG=p;SCX=sc;try{await render(false)}finally{PROG=1;SCX=0}return $('out').toDataURL('image/png')}}
 // ---------- Light: one screen. The camera on top, six looks of it underneath, live; a take freezes them and the list below goes on without end. ----------
 // The same grid, the same dice and the same renderer as in the full app; only the source moves: the camera picture is fed to the chip afresh for every round.
-// Nothing of the full app's stored settings is used or changed: every throw starts from Standard, nothing goes onto the roll or into the library, and no corner is written.
+// Nothing of the full app's stored settings is used or changed: every throw starts from Standard with brightness and Lichter at nought, nothing goes onto the roll or into the library, and no corner is written.
 if(LIGHT){
-  document.title='FOTOROTOR Light';document.body.classList.add('light');P={...DEF,exp:0.5};Object.assign(G,{play:0,px:1,col:0,sk:0});CAM.shot='video';
+  document.title='FOTOROTOR Light';document.body.classList.add('light');P={...DEF,exp:0.5,ev:0,tone:0};   // natural: brightness, contrast and Lichter at nought, so colours and light are the camera's own and only the motion is addedObject.assign(G,{play:0,px:1,col:0,sk:0});CAM.shot='video';
   const list=$('gridList'),lcam=$('lcam'),shot=$('lshot'),COLS_=3,ROWS=2,GAP=2,lsrc=document.createElement('canvas');
-  let LY=null,lcells=[],lstate=0,lt=0,lbuild=false,ltok=0,lbusy=false,lblob=null,lurl='';const A={ev:DEF.ev,tone:1,c:document.createElement('canvas')};A.c.width=A.c.height=24;A.x=A.c.getContext('2d',{willReadFrequently:true});   // lstate: 0 live, 1 a take stands, -1 no graphics chip
+  let LY=null,lcells=[],lstate=0,lt=0,lbuild=false,ltok=0,lbusy=false,lblob=null,lurl='';   // lstate: 0 live, 1 a take stands, -1 no graphics chip
   lcam.prepend(live);list.appendChild(lcam);lcam.hidden=false;$('gridView').hidden=false;
   // the camera picture takes what two rows of fields leave over, and every field has the camera picture's shape: so the screen is exactly full
   function lay(){const vw=list.clientWidth,vh=list.clientHeight,cw=(vw-GAP*(COLS_-1))/COLS_,camH=Math.floor((vh-GAP*ROWS)/(1+ROWS*cw/vw)),rh=(vh-camH-GAP*ROWS)/ROWS,dpr=Math.min(3,window.devicePixelRatio||1);
@@ -1769,23 +1769,12 @@ if(LIGHT){
   function lgrab(c,side){const vw=live.videoWidth,vh=live.videoHeight;if(!vw||!vh)return false;let sw=vw,sh=vw/LY.ar;if(sh>vh){sh=vh;sw=vh*LY.ar}
     const k=Math.min(1,side/Math.max(sw,sh)),w=Math.max(2,Math.round(sw*k)),h=Math.max(2,Math.round(sh*k)),mir=CAM.face==='user';if(c.width!==w||c.height!==h){c.width=w;c.height=h}
     const x=c.getContext('2d');x.setTransform(mir?-1:1,0,0,1,mir?w:0,0);x.drawImage(live,(vw-sw)/2,(vh-sh)/2,sw,sh,0,0,w,h);return true}
-  // Auto: brightness and Lichter follow the camera picture, the way a camera sets its own exposure; contrast stays at nought. A fixed setting is right for one kind of light only.
-  // Lichter: full where only a few lights are bright (night), less the more of the picture is bright (day), since lifted lights then swamp everything else.
-  // Brightness: so that the developed picture is on the whole as bright as the camera picture, within the range of the slider. Both glide, so the fields do not flicker.
-  function lauto(){A.x.drawImage(lsrc,0,0,24,24);const d=A.x.getImageData(0,0,24,24).data,n=d.length/4,M=new Float32Array(n);let hs=0,want=0;
-    for(let i=0;i<n;i++){const q=i*4,b=Math.max(d[q],d[q+1],d[q+2]);M[i]=LIN[b];want+=b/255;if(M[i]>0.55)hs++}want/=n;
-    const tq=Math.max(0.25,Math.min(1,1-(hs/n-0.02)/0.25)),bl=FIX.black*0.05*tq;
-    // the developed brightness of these points at a given setting, worked out the way the chip does it (lights lifted, black raised, film curve), without any motion
-    const got=ev=>{const gain=Math.pow(2,ev);let o=0;for(let i=0;i<n;i++){const m=M[i],k=Math.max(0,Math.min(1,(m-0.55)/0.45)),L=Math.max(0,m*(1+FIX.boost*tq*k*k)*gain-bl),y=Math.pow(1-Math.exp(-2.2*L),1/2.2);
-        o+=Math.max(0,Math.min(1,0.5+(y-0.5)*1.18))*tq+Math.pow(Math.min(1,m*gain),1/2.2)*(1-tq)}return o/n};
-    let lo=-4,hi=1;for(let i=0;i<10;i++){const mid=(lo+hi)/2;if(got(mid)<want)lo=mid;else hi=mid}const ev=(lo+hi)/2;
-    if(A.init){A.ev+=(ev-A.ev)*0.2;A.tone+=(tq-A.tone)*0.2}else{A.ev=ev;A.tone=tq;A.init=true}}
   function ltick(){requestAnimationFrame(ltick);const now=performance.now();if(lstate!==0||mode!=='live'||document.hidden||now-lt<45)return;lt=now;if(!lgrab(lsrc,480))return;
     if(lsrc.width!==W||lsrc.height!==H||frames.length!==1||!glsFits()){   // a renderer for a source of this size, on an empty picture; the camera fills it from the next round on
       if(!lbuild){lbuild=true;dropHi();cap++;W=lsrc.width;H=lsrc.height;frames=[new Uint8ClampedArray(W*H*4)];P.exp=0.5;glsGet().then(g=>{lbuild=false;if(!g){lstate=-1;log('Light: hier nicht möglich (keine Grafikkarte)')}},()=>{lbuild=false})}return}
-    const g=GLS,side=Math.max(LY.fw,LY.fh);g.feed(lsrc);lauto();for(const q of lcells){const d=gridDraw(g,{...q.S,ev:A.ev,tone:A.tone},side,64);q.x.drawImage(g.canvas,0,0,d.w,d.h,0,0,q.c.width,q.c.height)}}
+    const g=GLS,side=Math.max(LY.fw,LY.fh);g.feed(lsrc);for(const q of lcells){const d=gridDraw(g,q.S,side,64);q.x.drawImage(g.canvas,0,0,d.w,d.h,0,0,q.c.width,q.c.height)}}
   // the take: the picture stands, the six looks stay where they were, and more follow below as in the full app's grid
-  async function lshoot(){const c=document.createElement('canvas');if(lstate!==0||mode!=='live'||!lgrab(c,4096))return;lstate=1;P.ev=+A.ev.toFixed(2);P.tone=+A.tone.toFixed(2);const my=++ltok,S6=lcells.map(q=>({...q.S,ev:P.ev,tone:P.tone}));   // the take keeps the brightness and Lichter it was seen with, and so does every further throw on it
+  async function lshoot(){const c=document.createElement('canvas');if(lstate!==0||mode!=='live'||!lgrab(c,4096))return;lstate=1;const my=++ltok,S6=lcells.map(q=>q.S);
     shot.width=c.width;shot.height=c.height;shot.getContext('2d').drawImage(c,0,0);shot.hidden=false;lcam.classList.add('frozen');usePhoto(c,null,0.5);
     const fw=LY.fw,fh=LY.fh,work=document.createElement('canvas');work.width=fw;work.height=fh;gridTok++;
     GR={key:'light',c:COLS_,rows:ROWS,fw,fh,work,cells:[],busy:true,top:0,side:Math.round(Math.max(fw,fh)*1.2),run:null};GR.layers=Math.max(240,Math.min(720,Math.round(720*GR.side/900)));const R=GR;

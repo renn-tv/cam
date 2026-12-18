@@ -1756,15 +1756,15 @@ if(/test/.test(location.hash)){window.GS=GS;window.dropHi=()=>dropHi();window.se
 // Nothing of the full app's stored settings is used or changed: every throw starts from Standard with brightness and Lichter at nought, nothing goes onto the roll or into the library, and no corner is written.
 if(LIGHT){
   document.title='FOTOROTOR Light';document.body.classList.add('light');P={...DEF,exp:0.5,ev:0,tone:0};   // natural: brightness, contrast and Lichter at nought, so colours and light are the camera's own and only the motion is addedObject.assign(G,{play:0,px:1,col:0,sk:0});CAM.shot='video';
-  const list=$('gridList'),lcam=$('lcam'),shot=$('lshot'),COLS_=3,ROWS=2,GAP=2,lsrc=document.createElement('canvas');
+  const list=$('gridList'),lcam=$('lcam'),shot=$('lshot'),COLS_=3,GAP=2,lsrc=document.createElement('canvas');
   let LY=null,lcells=[],lstate=0,lt=0,lbuild=false,ltok=0,lbusy=false,lblob=null,lurl='';   // lstate: 0 live, 1 a take stands, -1 no graphics chip
   lcam.prepend(live);list.appendChild(lcam);lcam.hidden=false;$('gridView').hidden=false;
-  // the camera picture takes what two rows of fields leave over, and every field has the camera picture's shape: so the screen is exactly full
-  function lay(){const vw=list.clientWidth,vh=list.clientHeight,cw=(vw-GAP*(COLS_-1))/COLS_,camH=Math.floor((vh-GAP*ROWS)/(1+ROWS*cw/vw)),rh=(vh-camH-GAP*ROWS)/ROWS,dpr=Math.min(3,window.devicePixelRatio||1);
+  // the camera picture is a square as wide as the screen, and so is every field; the rows of live fields fill what is left below, the last one may be cut off (a row with less than a quarter showing is left out)
+  function lay(){const vw=list.clientWidth,vh=list.clientHeight,cw=(vw-GAP*(COLS_-1))/COLS_,camH=Math.round(vw),rh=cw,rows=Math.max(1,Math.ceil((vh-camH-GAP-cw*0.25)/(cw+GAP))),dpr=Math.min(3,window.devicePixelRatio||1);
     list.style.gridTemplateColumns='repeat('+COLS_+',minmax(0,1fr))';list.style.gridTemplateRows=camH+'px';list.style.gridAutoRows=rh+'px';
-    return{ar:vw/camH,fw:Math.max(2,Math.round(cw*dpr)),fh:Math.max(2,Math.round(rh*dpr))}}
+    return{rows,ar:vw/camH,fw:Math.max(2,Math.round(cw*dpr)),fh:Math.max(2,Math.round(rh*dpr))}}
   function lmake(){const old=lcells.map(q=>q.S);for(const q of lcells)q.box.remove();lcells=[];
-    for(let i=0;i<COLS_*ROWS;i++){const box=document.createElement('div'),c=document.createElement('canvas');c.width=LY.fw;c.height=LY.fh;box.style.cursor='default';box.appendChild(c);list.appendChild(box);lcells.push({box,c,x:c.getContext('2d'),S:old[i]||{...snap(),...diceS()}})}}
+    for(let i=0;i<COLS_*LY.rows;i++){const box=document.createElement('div'),c=document.createElement('canvas');c.width=LY.fw;c.height=LY.fh;box.style.cursor='default';box.appendChild(c);list.appendChild(box);lcells.push({box,c,x:c.getContext('2d'),S:old[i]||{...snap(),...diceS()}})}}
   // the camera picture as its box shows it: cut to the box's shape from the middle, mirrored for the front camera
   function lgrab(c,side){const vw=live.videoWidth,vh=live.videoHeight;if(!vw||!vh)return false;let sw=vw,sh=vw/LY.ar;if(sh>vh){sh=vh;sw=vh*LY.ar}
     const k=Math.min(1,side/Math.max(sw,sh)),w=Math.max(2,Math.round(sw*k)),h=Math.max(2,Math.round(sh*k)),mir=CAM.face==='user';if(c.width!==w||c.height!==h){c.width=w;c.height=h}
@@ -1777,7 +1777,7 @@ if(LIGHT){
   async function lshoot(){const c=document.createElement('canvas');if(lstate!==0||mode!=='live'||!lgrab(c,4096))return;lstate=1;const my=++ltok,S6=lcells.map(q=>q.S);
     shot.width=c.width;shot.height=c.height;shot.getContext('2d').drawImage(c,0,0);shot.hidden=false;lcam.classList.add('frozen');usePhoto(c,null,0.5);
     const fw=LY.fw,fh=LY.fh,work=document.createElement('canvas');work.width=fw;work.height=fh;gridTok++;
-    GR={key:'light',c:COLS_,rows:ROWS,fw,fh,work,cells:[],busy:true,top:0,side:Math.round(Math.max(fw,fh)*1.2),run:null};GR.layers=Math.max(240,Math.min(720,Math.round(720*GR.side/900)));const R=GR;
+    GR={key:'light',c:COLS_,rows:LY.rows,fw,fh,work,cells:[],busy:true,top:0,side:Math.round(Math.max(fw,fh)*1.2),run:null};GR.layers=Math.max(240,Math.min(720,Math.round(720*GR.side/900)));const R=GR;
     for(let i=0;i<S6.length;i++){const q=gridBox(),ok=await gridPut(q,S6[i]);if(my!==ltok||R!==GR)return;if(!ok){q.box.remove();R.cells.splice(R.cells.indexOf(q),1);continue}if(lcells[i]){lcells[i].box.replaceWith(q.box);lcells[i]=null}}
     for(const q of lcells)if(q)q.box.remove();lcells=[];R.busy=false;gridMore()}
   function llive(){ltok++;gridTok++;if(GR){for(const q of GR.cells){if(q.url)URL.revokeObjectURL(q.url);q.box.remove()}GR=null}for(const q of lcells)if(q)q.box.remove();lcells=[];
